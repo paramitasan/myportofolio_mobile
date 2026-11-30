@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -18,6 +23,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   DateTime? _startedAt;
   DateTime? _endedAt;
   bool _isOngoing = false;
+  bool _isSubmitting = false;
 
   // Controllers to display picked dates in TextFormFields
   final TextEditingController _startedAtController = TextEditingController();
@@ -64,6 +70,110 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
           _endedAtController.text = formatted;
         }
       });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final allowed = await ensureLoggedIn(context);
+    if (!allowed || !mounted) return;
+
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    final newExperience = Experience(
+      title: _title.trim(),
+      description: _description.trim(),
+      category: _category,
+      thumbnail: _thumbnail.trim().isEmpty ? null : _thumbnail.trim(),
+      startedAt: _startedAt!,
+      endedAt: _isOngoing ? null : _endedAt,
+    );
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await context.read<ApiClient>().createExperience(
+            newExperience,
+            token: token,
+          );
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Experience added successfully!'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Experience: $_title'),
+                  Text('Description: $_description'),
+                  Text('Category: $_category'),
+                  Text('Thumbnail: ${_thumbnail.isEmpty ? '-' : _thumbnail}'),
+                  Text(
+                      'Started at: ${_startedAt?.toString().split(' ')[0]}'),
+                  Text(
+                      'Ended at: ${_isOngoing ? 'Ongoing' : (_endedAt?.toString().split(' ')[0] ?? '-')}'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                child: const Text('OK'),
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted) return;
+      _formKey.currentState!.reset();
+      setState(() {
+        _title = "";
+        _description = "";
+        _category = "full-time";
+        _thumbnail = "";
+        _startedAt = null;
+        _endedAt = null;
+        _isOngoing = false;
+        _startedAtController.clear();
+        _endedAtController.clear();
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      if (e.statusCode == 401) {
+        await context.read<AuthState>().logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Session expired. Please log in again.'),
+          ),
+        );
+        await ensureLoggedIn(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content:
+                Text('Failed to save experience (Status: ${e.statusCode})'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
@@ -284,61 +394,20 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                         Colors.blueGrey.shade700,
                       ),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title:
-                                  const Text('Experience added successfully!'),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Experience: $_title'),
-                                    Text('Description: $_description'),
-                                    Text('Category: $_category'),
-                                    Text(
-                                        'Thumbnail: ${_thumbnail.isEmpty ? '-' : _thumbnail}'),
-                                    // Format DateTime to YYYY-MM-DD without time
-                                    Text(
-                                        'Started at: ${_startedAt?.toString().split(' ')[0]}'),
-                                    // Format DateTime to YYYY-MM-DD without time
-                                    Text(
-                                        'Ended at: ${_endedAt?.toString().split(' ')[0] ?? '-'}'),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                    setState(() {
-                                      _title = "";
-                                      _description = "";
-                                      _category = "full-time";
-                                      _thumbnail = "";
-                                      _startedAt = null;
-                                      _endedAt = null;
-                                      _isOngoing = false;
-                                      _startedAtController.clear();
-                                      _endedAtController.clear();
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Save",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Save",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),
