@@ -35,6 +35,66 @@ Class: **KKI**<br><br>
 <br>
 
 ---
+### Week 3 (Assignment 09) - 30 Nov 2026
+- Backend integration with Django
+- Authentication 
+- CI/CD <br>
+
+#### Reflection
+1. 
+    **Why do we use `@JsonSerializable(fieldRename: FieldRename.snake)` and `@JsonKey(includeToJson: false)` instead of sending raw `Map<String, dynamic>` objects directly from widgets? Explain one bug this prevented or would prevent in your section’s model.**
+    
+    Using Dart models annotated with `@JsonSerializable(fieldRename: FieldRename.snake)` enforces compile-time type safety and centralizes serialization logic instead of scattering error-prone string keys across UI widgets. `FieldRename.snake` automatically maps Dart’s `camelCase` properties (`institutionName`, `startingYear`, `endYear`, `startedAt`, `endedAt`) to Django REST Framework’s expected `snake_case` JSON keys (`institution_name`, `starting_year`, `end_year`, `started_at`, `ended_at`), while `@JsonKey(includeToJson: false)` ensures read-only server-generated fields like `id` (a UUID) are parsed on `GET` requests but omitted when sending `POST` payloads.
+    
+    **Bug prevented**: In `Education` and `Experience` models, sending raw maps from a form widget makes it easy to accidentally mistype a `snake_case` key (e.g., sending '`startingYear`' instead of '`starting_year`'), send a `String` instead of an `int` for `starting_year`, or include a `null` '`id`' field in the `POST` body. Any of these would cause DRF validation errors or silent field omissions. Code generation eliminates these key-mismatch and type-mismatch bugs before the app even runs.
+    <br>
+2. 
+    **Why should the `Future` passed to `FutureBuilder` be initialized in `initState()` instead of directly inside `build()`, and why should `ApiClient` throw an `ApiException` rather than returning `null` on a non-2xx HTTP response?**
+    
+    In Flutter, a widget's `build()` method can be invoked repeatedly whenever parent widgets rebuild, animations tick, or unrelated state changes. Initializing the `Future` inside `initState()` (and updating it only on explicit user actions like pull-to-refresh `_reload()`) ensures the HTTP `GET` request runs once per screen lifecycle instead of firing redundant network calls and resetting `FutureBuilder` back to `ConnectionState.waiting` on every rebuild.
+
+    Throwing an `ApiException(statusCode, message)` on non-2xx responses instead of returning `null` preserves clean separation of concerns and prevents silent failures. Returning `null` forces every caller to guess why data is missing, which can be ambiguous between an empty dataset, a network timeout, an expired 401 token, or a 403 permission error. Throwing a structured `ApiException` lets the UI inspect `e.statusCode` and react appropriately (such as logging out and re-prompting login on `401`, or showing a descriptive error `SnackBar` with a Retry button).
+    <br>
+3. 
+    **Compare Django’s `SessionAuthentication` (from Tutorial 04/07) with DRF’s `TokenAuthentication` (from Tutorial 10). Why does `myportfolio_mobile` use `TokenAuthentication` while keeping `SessionAuthentication` enabled on the Django backend?**
+    
+    `SessionAuthentication` relies on server-side session storage, HTTP cookies, and CSRF tokens managed automatically by web browsers, making it stateful and tightly coupled to browser cookie handling. On the other hand, `TokenAuthentication` is stateless and cookie-free. Client exchanges credentials once at `/api/v1/auth/token/` for a token string, stores it in memory (`AuthState`), and attaches `Authorization: Token <token>` to subsequent requests.
+
+    `myportfolio_mobile` uses `TokenAuthentication` because mobile clients do not natively manage browser cookies or CSRF tokens across app requests, and explicit bearer tokens work consistently across mobile, desktop, and web builds. Keeping `SessionAuthentication` enabled on the Django backend preserves full support for the existing server-rendered web templates, the Django Admin panel, and DRF’s interactive Browsable API in the browser.
+    <br>
+4. 
+    **Explain the roles of the `build (very_good_workflows)` and `build_apk` jobs in your `.github/workflows/main.yaml` pipeline (including what checks `very_good_workflows` runs under the hood). Why are `*.g.dart` files gitignored even though CI needs them to analyze and build the app?**
+
+    `.github/workflows/main.yaml` splits the job into two:
+    * `build (very_good_workflows)`: Acts as the automated quality gate. It runs the setup step (`dart run build_runner build --delete-conflicting-outputs`) to generate model serialization code, then under the hood verifies code formatting (`dart format --output=none --set-exit-if-changed`), runs static analysis (`flutter analyze --fatal-infos --fatal-warnings`), and executes the unit/widget test suite (`flutter test`) with coverage reporting (excluding `**/*.g.dart`).
+    
+    * `build_apk`: Depends on `build` (`needs: build`), meaning it only runs if all formatting, lint, and test checks pass. It checks out the repository, installs the stable Flutter SDK, fetches dependencies, regenerates `*.g.dart files`, compiles a release Android binary (`flutter build apk --release`), and uploads `app-release.apk` as a downloadable GitHub Actions artifact.
+
+    `*.g.dart` files are gitignored because they are deterministic build artifacts generated directly from source annotations (`@JsonSerializable`). Committing generated files frequently causes merge conflicts when multiple developers edit models and risks desynchronization if someone edits a model without regenerating its `.g.dart` counterpart. Running `build_runner` inside CI guarantees fresh, consistent code generation on every build.
+    <br>
+
+#### AI Disclosure
+- **Tools used:**
+    - Google Gemini: Used for reviewing code, integrating list/detail screen and authentication.
+    - Claude Sonnet 5.5: Used for diagnosing and debugging API/authentication issues.
+<br>
+
+- **Prompt Strategy & Assisted Parts:**
+  - Provided existing Django models (`Education`, `Experience`), Flutter dart files, and exact error messages/status codes so AI responses aligned with the project's existing architecture and naming conventions.
+  - **Specific assisted parts:** Wiring `AuthState`, `LoginScreen`, and `ensureLoggedIn` route guards in `LeftDrawer` and `ItemCard`; configuring `ApiClient.defaultBaseUrl`; roubleshooting `ClientException` and DRF `403` authentication errors.
+<br>
+
+- **Prompts:**
+    - "I plan to make `education_list_screen` show institution name, start year - end year; `education_detail_screen` show all the data. There are still some errors in my implementation. Could you help me fix it? Explain what you did."
+    - "I plan to make `experience_list_screen` show title, status (if endedAt null, 'Ongoing'; else, start date - end date); `experience_detail_screen` show all the data. The conditional clause is still incorrect. Help me fix it and explain what you did."
+    - "Could you check whether my implementation of these to-do list (wiring authentication to some UI components) has been correct? If not, help me revise it. Explain what you did."
+    - "When I submit education and experience form, this error happens: `error: 403, detail: Authentication credentials were not provided`; why does this keep happening, and how to fix it (for both education and experience)? tell me what code to add and in which file."
+<br>
+
+- **AI's Limitation & Manual Fix:**
+    - AI could not execute or visually inspect, so the running app, web-server navigation, theme consistency, and edge-case form inputs had to be tested and verified manually.
+
+---
 ### Week 2 (Assignment 08) - 23 Nov 2026
 - Add education record and experience form
 - Form validation
