@@ -32,7 +32,17 @@ class _EducationListScreenState extends State<EducationListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Education Record')),
+      appBar: AppBar(
+        title: const Text(
+          'My Education Record',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Colors.blueGrey.shade700,
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
       drawer: const LeftDrawer(),
       body: FutureBuilder<List<Education>>(
         future: _educationFuture,
@@ -90,7 +100,7 @@ class _EducationListScreenState extends State<EducationListScreen> {
               itemBuilder: (BuildContext context, int index) {
                 final item = educationList[index];
                 final period =
-                    '${item.startingYear}-${item.endYear ?? "Present"}';
+                    '${item.startingYear} — ${item.endYear ?? "Present"}';
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),

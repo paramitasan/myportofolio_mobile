@@ -37,7 +37,17 @@ class _ExperienceListScreenState extends State<ExperienceListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Experiences')),
+      appBar: AppBar(
+        title: const Text(
+          'My Experiences',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Colors.blueGrey.shade700,
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
       drawer: const LeftDrawer(),
       body: FutureBuilder<List<Experience>>(
         future: _experienceFuture,
@@ -95,7 +105,7 @@ class _ExperienceListScreenState extends State<ExperienceListScreen> {
                 final item = experienceList[index];
                 final status = item.endedAt == null
                     ? 'Ongoing'
-                    : '${_formatDate(item.startedAt)} - ${_formatDate(item.endedAt!)}';
+                    : '${_formatDate(item.startedAt)} — ${_formatDate(item.endedAt!)}';
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),

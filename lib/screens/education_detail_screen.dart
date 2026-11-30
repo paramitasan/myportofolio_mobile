@@ -9,11 +9,19 @@ class EducationDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final period =
-        '${education.startingYear}-${education.endYear ?? "Present"}';
+        '${education.startingYear} — ${education.endYear ?? "Present"}';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Education Detail'),
+        title: const Text(
+          'Education Detail',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Colors.blueGrey.shade700,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

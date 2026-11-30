@@ -15,14 +15,22 @@ class ExperienceDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = experience.endedAt == null
         ? 'Ongoing'
-        : '${_formatDate(experience.startedAt)} - ${_formatDate(experience.endedAt!)}';
+        : '${_formatDate(experience.startedAt)} — ${_formatDate(experience.endedAt!)}';
 
     final hasThumbnail =
         experience.thumbnail != null && experience.thumbnail!.trim().isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Experience Detail'),
+        title: const Text(
+          'Experience Detail',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Colors.blueGrey.shade700,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
